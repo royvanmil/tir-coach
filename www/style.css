@@ -42,6 +42,8 @@ button { font: inherit; cursor: pointer; }
 .bandeauLocal { width: 100%; max-width: 360px; box-sizing: border-box; margin: 0 0 22px; padding: 14px 12px; border: 2px solid var(--or); border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 .bandeauLocal b { color: var(--or); font-size: 20px; letter-spacing: 1px; }
 .bandeauLocal span { color: var(--texte); font-size: 14px; margin-top: 6px; line-height: 1.4; }
+.bandeauLocal small { color: var(--gris); font-size: 12px; margin-top: 8px; }
+.petitBienvenue { color: var(--gris); font-size: 13px; margin: 0; }
 #ecranAccueil .gros { width: 100%; max-width: 360px; }
 .signature {
   position: absolute;
