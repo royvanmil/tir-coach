@@ -12,8 +12,8 @@
   <section id="ecranBienvenue" class="cache">
     <img src="logo.svg" alt="" class="logoBienvenue">
     <h1 class="titreAccueil">TIR COACH</h1>
-    <div class="grosMots"><span>GRATUIT</span><span>100 % LOCAL</span></div>
-    <p class="texteBienvenue">Tes données et tes photos restent sur ton téléphone. Aucune de tes données n'est envoyée sur internet.</p>
+    <div class="grosMots"><span>GRATUIT</span><span>100 % LOCAL</span><span>AUCUNE CONNEXION INTERNET</span></div>
+    <p class="texteBienvenue">Tir Coach est un bloc-notes amélioré, avec photos. Tes données et tes photos restent sur ton téléphone. Aucun envoi, aucun compte, aucun serveur. L'appli n'a même pas l'autorisation Internet. Seul le Play Store la met à jour.</p>
     <label class="caseACocher accord"><input type="checkbox" id="accord1"><span>Mes données et mes photos sont sur mon téléphone. J'en suis responsable, comme de mon téléphone.</span></label>
     <label class="caseACocher accord"><input type="checkbox" id="accord2"><span>L'appli ne sert que d'outil. Aucune donnée n'est collectée, ni utilisée.</span></label>
     <button id="btnAccord" class="gros" disabled>Entrer</button>
@@ -24,6 +24,11 @@
     <img src="logo.svg" alt="" class="logoAccueil">
     <h1 class="titreAccueil">TIR COACH</h1>
     <p class="sousTitre">Ton carnet de tir</p>
+    <div class="bandeauLocal">
+      <b>100 % LOCAL</b>
+      <b>AUCUNE CONNEXION INTERNET</b>
+      <span>Un bloc-notes amélioré, avec photos.<br>Rien ne sort de ton téléphone.</span>
+    </div>
     <button id="btnEntrer" class="gros">Entrer dans le stand</button>
     <button id="btnInfos" class="btnInfos" aria-label="Infos">&#9432;</button>
     <p class="signature">Roy VAN MIL · <span class="version"></span></p>
@@ -51,7 +56,7 @@
       <button class="tuile large" data-va="jeu"><span>&#127919;</span>Jeu de précision</button>
       <button class="tuile large" data-va="infos"><span>&#8505;&#65039;</span>Infos &amp; avis</button>
     </div>
-    <p class="info">Tout reste sur ton téléphone.<br>Photos et sauvegarde : <b>Documents/TirCoach</b></p>
+    <p class="info"><b>100 % local · aucune connexion internet.</b> Tout reste sur ton téléphone.<br>Photos et sauvegarde : <b>Documents/TirCoach</b></p>
     <img src="images/roi-des-tirs.jpg" alt="" class="imageDrole">
     <img src="images/bd-decouvrir.jpg" alt="" class="imageDrole">
   </main>
@@ -470,15 +475,6 @@
   </main>
 
   <!-- Photo en grand -->
-  <div id="messageRoy" class="cache">
-    <div class="boiteMessage">
-      <h2 id="msgTitre"></h2>
-      <p id="msgTexte"></p>
-      <a id="msgBouton" class="gros lien cache" href="#" target="_blank" rel="noopener"></a>
-      <button id="msgPlusTard" class="gros">Plus tard</button>
-      <button id="msgJamais" class="discret">Ne plus afficher</button>
-    </div>
-  </div>
   <div id="visionneuse" class="cache">
     <button id="btnTourner" class="tourner" aria-label="Tourner">&#10227;</button>
     <img id="imageGrande" alt="">

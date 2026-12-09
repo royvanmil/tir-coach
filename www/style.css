@@ -38,7 +38,10 @@ button { font: inherit; cursor: pointer; }
 }
 .logoAccueil { width: 58vw; max-width: 260px; margin-bottom: 20px; }
 .titreAccueil { margin: 0; font-size: 34px; letter-spacing: 6px; color: var(--or); }
-.sousTitre { margin: 0 0 40px; color: var(--gris); }
+.sousTitre { margin: 0 0 18px; color: var(--gris); }
+.bandeauLocal { width: 100%; max-width: 360px; box-sizing: border-box; margin: 0 0 22px; padding: 14px 12px; border: 2px solid var(--or); border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.bandeauLocal b { color: var(--or); font-size: 20px; letter-spacing: 1px; }
+.bandeauLocal span { color: var(--texte); font-size: 14px; margin-top: 6px; line-height: 1.4; }
 #ecranAccueil .gros { width: 100%; max-width: 360px; }
 .signature {
   position: absolute;
@@ -369,7 +372,7 @@ input, select, textarea {
 }
 .logoBienvenue { width: 120px; }
 .grosMots { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
-.grosMots span { font-size: 30px; font-weight: 800; color: var(--or); letter-spacing: 2px; }
+.grosMots span { font-size: 26px; font-weight: 800; color: var(--or); letter-spacing: 2px; }
 .texteBienvenue { color: var(--texte); margin: 0; }
 .accord { text-align: left; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 12px; align-items: flex-start; font-size: 15px; }
 .accord input { flex-shrink: 0; margin-top: 2px; }
@@ -396,15 +399,6 @@ input, select, textarea {
 .classement b { color: var(--or); }
 
 /* Message de Roy à l'ouverture */
-#messageRoy { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
-#messageRoy.cache { display: none; }
-#messageRoy .boiteMessage { background: #1f242c; border: 2px solid var(--or); border-radius: 18px; padding: 20px; max-width: 440px; width: 100%; text-align: center; }
-#messageRoy h2 { color: var(--or); margin: 0 0 10px; font-size: 22px; }
-#messageRoy p { white-space: pre-wrap; margin: 0 0 16px; line-height: 1.5; }
-#messageRoy .gros { display: block; width: 100%; margin: 8px 0 0; box-sizing: border-box; text-align: center; text-decoration: none; }
-#messageRoy .discret { margin-top: 12px; background: none; border: 0; color: #9aa3ae; font-size: 15px; text-decoration: underline; }
-#msgPlusTard { background: transparent; color: var(--or); border: 2px solid var(--or); }
-
 /* V16 */
 .champAutre { margin-top: 8px; }
 .troisBoutons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
