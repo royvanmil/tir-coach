@@ -44,6 +44,10 @@ button { font: inherit; cursor: pointer; }
 .blocConfid { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 18px 0 10px; }
 .blocConfid .localRouge { margin-top: 14px; }
 .blocConfid .rgpdJaune { margin-bottom: 4px; }
+.blocHaut { margin: 0 0 16px; }
+.piedConfid { margin: 30px 0 10px; padding-top: 16px; border-top: 1px solid var(--bord); }
+.noteLien { border: 1.5px solid var(--or); text-align: center; line-height: 1.5; }
+.noteLien b { color: var(--or); }
 .imgConfid { display: block; width: 100%; height: auto; border-radius: 16px; margin: 12px 0 0; }
 .rgpdJaune { margin: 4px 0 40px; color: var(--or); font-weight: 700; font-size: 14px; letter-spacing: 1px; }
 .bandeauLocal { width: 100%; max-width: 360px; box-sizing: border-box; margin: 0 0 22px; padding: 14px 12px; border: 2px solid var(--or); border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
