@@ -2054,6 +2054,7 @@ async function afficherVersion() {
   let v = '';
   try { if (natif && P.App) v = (await P.App.getInfo()).version; } catch (e) {}
   document.querySelectorAll('.version').forEach((el) => { el.textContent = v ? 'v' + v : 'version web'; });
+  const nv = $('numVersion'); if (nv) nv.textContent = v ? v.split('.').pop() : 'web';
 }
 
 afficherVersion();

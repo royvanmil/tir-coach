@@ -369,6 +369,7 @@ input, select, textarea {
 .dessinHaut { margin-top: 12px; max-height: 160px; }
 
 /* ---------- À propos ---------- */
+.numVersion { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 16px; min-width: 40px; height: 40px; padding: 0 8px; box-sizing: border-box; border-radius: 12px; border: 2px solid #39ff14; color: #39ff14; font-weight: 900; font-size: 22px; line-height: 36px; text-align: center; text-shadow: 0 0 10px rgba(57,255,20,.6); }
 .btnInfos {
   position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px;
   width: 40px; height: 40px; border-radius: 50%; background: none;
