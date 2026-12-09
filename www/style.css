@@ -46,7 +46,7 @@ button { font: inherit; cursor: pointer; }
 .blocConfid .rgpdJaune { margin-bottom: 4px; }
 .blocHaut { margin: 0 0 16px; }
 .piedConfid { margin: 30px 0 10px; padding-top: 16px; border-top: 1px solid var(--bord); }
-.noteLien { border: 1.5px solid var(--or); text-align: center; line-height: 1.5; }
+.noteLien { border: 2px solid #ff4a50 !important; text-align: center; line-height: 1.5; }
 .noteLien b { color: var(--or); }
 .imgConfid { display: block; width: 100%; height: auto; border-radius: 16px; margin: 12px 0 0; }
 .rgpdJaune { margin: 4px 0 40px; color: var(--or); font-weight: 700; font-size: 14px; letter-spacing: 1px; }
