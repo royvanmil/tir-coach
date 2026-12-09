@@ -38,7 +38,10 @@ button { font: inherit; cursor: pointer; }
 }
 .logoAccueil { width: 58vw; max-width: 260px; margin-bottom: 20px; }
 .titreAccueil { margin: 0; font-size: 34px; letter-spacing: 6px; color: var(--or); }
-.sousTitre { margin: 0 0 18px; color: var(--gris); }
+.sousTitre { margin: 0 0 30px; color: var(--gris); }
+.lienConfid { margin-top: 8px; color: var(--or); border: 1.5px solid var(--or); border-radius: 999px; padding: 6px 18px; font-size: 15px; font-weight: 700; text-decoration: none; }
+.localRouge { margin: 26px 0 0; color: #ff4a50; font-weight: 800; font-size: 17px; line-height: 1.35; letter-spacing: .5px; }
+.rgpdJaune { margin: 4px 0 40px; color: var(--or); font-weight: 700; font-size: 14px; letter-spacing: 1px; }
 .bandeauLocal { width: 100%; max-width: 360px; box-sizing: border-box; margin: 0 0 22px; padding: 14px 12px; border: 2px solid var(--or); border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 .bandeauLocal b { color: var(--or); font-size: 20px; letter-spacing: 1px; }
 .bandeauLocal span { color: var(--texte); font-size: 14px; margin-top: 6px; line-height: 1.4; }
