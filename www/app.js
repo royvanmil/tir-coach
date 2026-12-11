@@ -1,6 +1,7 @@
-// Tir Coach — V16
+// Tir Coach — V17
 // Carnet de tir (séances multi-armes, note, tirs contrôlés), râtelier, munitions (calibres),
 // stands & ouvertures, tirs de contrôle, licence & certificat (rappels), démarches, apprendre
+// V17 : tir à l'arc (choix de la discipline, arcs, flèches, blasons, volées, licence FFTA)
 
 const DOSSIER = 'TirCoach';
 const FICHIER_DONNEES = DOSSIER + '/tircoach-donnees.json';
@@ -17,7 +18,8 @@ const CLES = {
   accord: 'tircoach-accord',
   avis: 'tircoach-avis',
   scores: 'tircoach-scores',
-  notes: 'tircoach-notes'
+  notes: 'tircoach-notes',
+  discipline: 'tircoach-discipline'
 };
 
 // =====================================================================
@@ -78,6 +80,11 @@ const CALIBRES = [
 ].map(([g, id, nom]) => ({ g, id, nom }));
 const TYPES_ACCESSOIRES = ['Red dot', 'Lunette', 'Détente allégée (connecteur)', 'Silencieux / modérateur', 'Lampe', 'Laser', 'Bipied', 'Poignée', 'Chargeur grande capacité'];
 const CIBLES = ['C50', 'C200', 'TAR'];
+// Tir à l'arc
+const TYPES_ARCS = ['Classique', 'Poulies', 'Barebow', 'Arc droit'];
+const CIBLES_ARC = ['Blason 40 cm', 'Blason 60 cm', 'Blason 80 cm', 'Blason 122 cm', 'Trispot'];
+const DISTANCES_ARC = [10, 15, 18, 30, 50, 70];
+const TYPES_ACCESSOIRES_ARC = ['Viseur', 'Stabilisateur', 'Repose-flèche', 'Berger button', 'Clicker', 'Décocheur', 'Carquois', 'Palette / dragonne'];
 const CATEGORIES_PAPIERS = [
   { id: 'armes', nom: 'Papiers des armes', mois: [2, 1] },
   { id: 'autorisation', nom: 'Autorisation de détention (préfecture)', mois: [7, 6, 5, 4, 3, 2, 1] },
@@ -223,7 +230,10 @@ let standsPerso = charger(CLES.stands, []);
 let controles = charger(CLES.controles, []).filter((c) => !String(c.id).startsWith('base-'));
 let papiers = charger(CLES.papiers, []);
 let notesBloc = charger(CLES.notes, []);
-let licence = Object.assign({ numero: '', fin: '', image: '', certificatFin: '', certificatImage: '' }, charger(CLES.licence, {}));
+const LICENCE_VIDE = { numero: '', fin: '', image: '', numeroFfta: '', finFfta: '', imageFfta: '', certificatFin: '', certificatImage: '' };
+let licence = Object.assign({}, LICENCE_VIDE, charger(CLES.licence, {}));
+// Discipline : 'feu', 'arc' ou 'deux' (vide = pas encore choisie)
+let discipline = charger(CLES.discipline, '');
 
 let seanceActive = null;
 let tirActif = null;
@@ -265,7 +275,7 @@ function migrerSeances(liste) {
 }
 
 function donneesCompletes() {
-  return { appli: 'Tir Coach', version: 16, date: new Date().toISOString(), seances, armes, munitions, standsPerso, controles, licence, papiers, notes: notesBloc };
+  return { appli: 'Tir Coach', version: 17, date: new Date().toISOString(), discipline, seances, armes, munitions, standsPerso, controles, licence, papiers, notes: notesBloc };
 }
 
 async function sauver() {
@@ -278,6 +288,7 @@ async function sauver() {
     localStorage.setItem(CLES.licence, JSON.stringify(licence));
     localStorage.setItem(CLES.papiers, JSON.stringify(papiers));
     localStorage.setItem(CLES.notes, JSON.stringify(notesBloc));
+    localStorage.setItem(CLES.discipline, JSON.stringify(discipline));
   } catch (e) {}
   if (natif) {
     try {
@@ -332,6 +343,34 @@ function memeTexte(a, b) {
 }
 
 function pluriel(n, mot) { return `${n} ${mot}${n > 1 ? 's' : ''}`; }
+
+// ---------- Discipline (arme à feu / arc / les deux) ----------
+function modeArc() { return discipline === 'arc'; }
+function modeFeu() { return discipline !== 'arc' && discipline !== 'deux'; }
+function estArc(a) { return !!a && a.type === 'arc'; }
+function estFleche(m) { return !!m && m.type === 'fleche'; }
+function montrerChamps(racine, selecteur, voir) {
+  document.querySelectorAll(`#${racine} ${selecteur}`).forEach((el) => el.classList.toggle('cache', !voir));
+}
+function appliquerDiscipline() {
+  const d = discipline || 'feu';
+  document.body.classList.remove('mode-feu', 'mode-arc', 'mode-deux');
+  document.body.classList.add('mode-' + d);
+  $('tuileRatelier').textContent = d === 'arc' ? 'Mes arcs' : 'Mon râtelier';
+  $('tuileMunitions').textContent = d === 'arc' ? 'Mes flèches' : d === 'deux' ? 'Munitions & flèches' : 'Munitions';
+  TITRES.ratelier = $('tuileRatelier').textContent;
+  TITRES.munitions = $('tuileMunitions').textContent;
+  $('btnAjoutTir').textContent = d === 'arc' ? '+ Ajouter un arc tiré' : d === 'deux' ? '+ Ajouter une arme ou un arc' : '+ Ajouter une arme tirée';
+  $('btnNouvelleArme').textContent = d === 'arc' ? '+ Ajouter un arc' : d === 'deux' ? '+ Ajouter une arme ou un arc' : '+ Ajouter une arme';
+  $('aideStock').textContent = d === 'arc' ? 'Tes flèches. Appuie sur le nombre pour le changer.' : 'Ton stock à la maison. Appuie sur le nombre pour le changer.';
+  $('choixDiscipline').value = d;
+}
+function choisirDiscipline(d) {
+  discipline = d;
+  appliquerDiscipline();
+  sauver();
+  programmerRappels();
+}
 
 function message(txt) {
   const m = $('message');
@@ -556,7 +595,8 @@ function vignette(nom, surSuppression, extraHtml) {
 // Toutes les dates de fin à surveiller : licence, certificat et papiers
 function echeances() {
   const liste = [];
-  if (licence.fin) liste.push({ texte: 'Ta licence', fin: licence.fin, mois: [2, 1], ouvrir: afficherLicence });
+  if (licence.fin && !modeArc()) liste.push({ texte: modeFeu() ? 'Ta licence' : 'Ta licence FFTir', fin: licence.fin, mois: [2, 1], ouvrir: afficherLicence });
+  if (licence.finFfta && !modeFeu()) liste.push({ texte: 'Ta licence FFTA', fin: licence.finFfta, mois: [2, 1], ouvrir: afficherLicence });
   if (licence.certificatFin) liste.push({ texte: 'Ton certificat médical', fin: licence.certificatFin, mois: [2, 1], ouvrir: afficherLicence });
   papiers.filter((p) => p.fin).forEach((p) => {
     const cat = CATEGORIES_PAPIERS.find((c) => c.id === p.categorie) || CATEGORIES_PAPIERS[3];
@@ -650,8 +690,9 @@ function montrer(nom) {
   ECRANS.forEach((e) => $('ecran' + e).classList.toggle('cache', e.toLowerCase() !== nom));
   const titres = {
     form: enModification ? 'Modifier la séance' : 'Nouvelle séance',
-    tirform: tirEnModification ? "Modifier l'arme tirée" : 'Arme tirée',
-    armeform: armeEnModification ? "Modifier l'arme" : 'Nouvelle arme',
+    tirform: tirEnModification ? 'Modifier' : (modeArc() ? 'Arc tiré' : modeFeu() ? 'Arme tirée' : 'Arme ou arc tiré'),
+    armeform: armeEnModification ? 'Modifier' : (modeArc() ? 'Nouvel arc' : modeFeu() ? 'Nouvelle arme' : 'Nouvelle arme ou arc'),
+    arme: estArc(armeActive) ? 'Arc' : 'Arme',
     standform: standEnModification ? 'Modifier le stand' : 'Nouveau stand',
     papierform: papierEnModification ? 'Modifier le papier' : 'Nouveau papier',
     noteform: noteActive ? 'Modifier la note' : 'Nouvelle note'
@@ -716,7 +757,7 @@ function afficherCompteur() {
   const { saison, valables } = bilanAssiduite();
   const n = Math.min(valables.length, 3);
   const prochain = valables.length ? decalerMois(valables[valables.length - 1], 2) : '';
-  $('compteurControles').className = 'carte assiduite';
+  $('compteurControles').className = 'carte assiduite' + (modeArc() ? ' cache' : '');
   $('compteurControles').innerHTML = `
     <div class="ligneListe">
       <div class="milieu">
@@ -745,8 +786,8 @@ function afficherCarnet() {
     div.innerHTML = `
       <div class="milieu">
         <div class="haut">${dateFr(s.date)}${s.lieu ? ' — ' + html(s.lieu) : ''}</div>
-        <div class="bas">${html(nomsArmes || 'Aucune arme notée')}</div>
-        <div class="bas">${coups ? pluriel(coups, 'coup') + ' · ' : ''}${nbPhotos} &#128247;</div>
+        <div class="bas">${html(nomsArmes || (modeArc() ? 'Aucun arc noté' : 'Aucune arme notée'))}</div>
+        <div class="bas">${coups ? pluriel(coups, modeArc() ? 'flèche' : 'coup') + ' · ' : ''}${nbPhotos} &#128247;</div>
       </div>
       <div class="droite">${s.note ? `<span class="badgeNote">${s.note}/10</span>` : ''}</div>`;
     div.onclick = () => ouvrirSeance(s.id);
@@ -811,7 +852,7 @@ function ouvrirSeance(id) {
       <div class="milieu">
         <div class="haut">${dateFr(s.date)}</div>
         ${s.lieu ? `<div class="bas">${html(s.lieu)}</div>` : ''}
-        <div class="bas">${pluriel(s.tirs.length, 'arme')}${coups ? ' · ' + pluriel(coups, 'coup') + ' tirés' : ''}</div>
+        <div class="bas">${pluriel(s.tirs.length, modeArc() ? 'arc' : 'arme')}${coups ? ' · ' + (modeArc() ? pluriel(coups, 'flèche') + ' tirées' : pluriel(coups, 'coup') + ' tirés') : ''}</div>
       </div>
       <div class="droite">${s.note ? `<span class="badgeNote">${s.note}/10</span>` : ''}</div>
     </div>
@@ -823,25 +864,54 @@ function ouvrirSeance(id) {
 }
 
 function carteTir(t) {
+  const arc = !!t.arc;
   const notes = t.photos.map((p) => parseFloat(p.score)).filter((n) => !isNaN(n));
   const total = notes.reduce((a, b) => a + b, 0);
   const infos = [[t.calibre ? nomCalibre(t.calibre) : '', t.munition].filter(Boolean).join(' · '), [t.distance ? t.distance + ' m' : '', t.cible].filter(Boolean).join(' · ')].filter(Boolean);
+  if (!t.volees) t.volees = [];
+  const parVolee = parseInt(t.parVolee, 10) || 3;
+  const totalVolees = t.volees.reduce((a, b) => a + (parseFloat(b) || 0), 0);
   const div = document.createElement('div');
   div.className = 'carte tir';
   div.innerHTML = `
     <div class="entete">
       <div>
-        <div class="haut">${html(t.arme || 'Arme')}</div>
+        <div class="haut">${html(t.arme || (arc ? 'Arc' : 'Arme'))}</div>
         ${infos.map((l) => `<div class="bas">${html(l)}</div>`).join('')}
       </div>
-      <div class="droite">${t.coups ? `<div class="score">${t.coups}</div><div class="nb">tirés</div>` : ''}</div>
+      <div class="droite">${t.coups ? `<div class="score">${t.coups}</div><div class="nb">${arc ? 'tirées' : 'tirés'}</div>` : ''}</div>
     </div>
-    ${notes.length ? `<div class="total">Score : ${total} (${pluriel(notes.length, 'cible')})</div>` : ''}
+    ${arc ? `
+      <div class="total">Volées de ${parVolee} flèches${t.volees.length ? ` — score : ${totalVolees} / ${t.volees.length * parVolee * 10}` : ''}</div>
+      <div class="volees">${t.volees.map((v, i) => `<span class="volee">V${i + 1} <b>${html(v)}</b><button data-i="${i}" aria-label="Supprimer">&#10005;</button></span>`).join('')}</div>
+      <div class="ajoutVolee"><input type="number" inputmode="numeric" placeholder="Points de la volée ${t.volees.length + 1}"><button class="petit btnVolee">+ Volée</button></div>` : ''}
+    ${notes.length ? `<div class="total">Score des cibles : ${total} (${pluriel(notes.length, arc ? 'blason' : 'cible')})</div>` : ''}
     <div class="grille"></div>
     <div class="actions">
       <button class="petit btnPhoto">&#128247; Photo</button>
       <button class="discret btnModif">Modifier</button>
     </div>`;
+  if (arc) {
+    const champ = div.querySelector('.ajoutVolee input');
+    const ajouter = async () => {
+      const v = parseFloat(String(champ.value).replace(',', '.'));
+      if (isNaN(v) || v < 0) { message('Écris les points de la volée.'); return; }
+      if (v > parVolee * 10) { message(`Maximum ${parVolee * 10} points pour ${parVolee} flèches.`); return; }
+      t.volees.push(String(v));
+      await sauver();
+      ouvrirSeance(seanceActive.id);
+    };
+    div.querySelector('.btnVolee').onclick = ajouter;
+    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ajouter(); } });
+    div.querySelectorAll('.volee button').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('Supprimer cette volée ?')) return;
+        t.volees.splice(parseInt(b.dataset.i, 10), 1);
+        await sauver();
+        ouvrirSeance(seanceActive.id);
+      };
+    });
+  }
   const grille = div.querySelector('.grille');
   t.photos.forEach((photo) => {
     const v = vignette(photo.nom, async () => {
@@ -858,36 +928,91 @@ function carteTir(t) {
   return div;
 }
 
+// Les armes proposées dans le formulaire, selon la discipline
+function armesDuMode() {
+  return armes.filter((a) => (modeArc() ? estArc(a) : modeFeu() ? !estArc(a) : true));
+}
+
 function ouvrirFormulaireTir(modifier) {
   tirEnModification = modifier;
   const tousTirs = seances.flatMap((s) => s.tirs);
   remplirListe('listeArmes', tousTirs.filter((t) => !t.armeId).map((t) => t.arme));
-  remplirListe('listeMunitions', [...munitions.map((m) => m.nom), ...tousTirs.map((t) => t.munition)]);
   let t;
   if (modifier && tirActif) {
     t = tirActif;
   } else {
     tirActif = null;
-    const der = tousTirs[tousTirs.length - 1] || {};
-    t = { arme: '', calibre: '', munition: '', coups: '', distance: der.distance || 25, cible: der.cible || 'C50' };
+    const arcDefaut = modeArc();
+    const der = [...tousTirs].reverse().find((x) => !!x.arc === arcDefaut) || {};
+    t = { arme: '', calibre: '', munition: '', coups: '', distance: der.distance || (arcDefaut ? 18 : 25), cible: der.cible || (arcDefaut ? 'Blason 80 cm' : 'C50'), arc: arcDefaut, parVolee: der.parVolee || '3' };
   }
   // Arme : liste du râtelier (chaque arme est unique), ou « Autre » à écrire
   const lie = t.armeId ? armes.find((a) => a.id === t.armeId) : (t.arme ? trouverArme(t.arme) : null);
-  $('tirArmeChoix').innerHTML = '<option value="">Choisis l\'arme…</option>' +
-    [...armes].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).map((a) => `<option value="${a.id}">${html(nomArme(a))}</option>`).join('') +
-    '<option value="autre">Autre… (pas dans mon râtelier)</option>';
-  $('tirArmeChoix').value = lie ? String(lie.id) : (t.arme || !armes.length ? 'autre' : '');
+  const liste = armesDuMode();
+  if (lie && !liste.includes(lie)) liste.push(lie);
+  const motAutre = modeArc() ? 'Autre… (pas dans mes arcs)' : 'Autre… (pas dans mon râtelier)';
+  $('tirArmeChoix').innerHTML = `<option value="">${modeArc() ? "Choisis l'arc…" : modeFeu() ? "Choisis l'arme…" : "Choisis l'arme ou l'arc…"}</option>` +
+    [...liste].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).map((a) => `<option value="${a.id}">${html(nomArme(a))}</option>`).join('') +
+    `<option value="autre">${motAutre}</option>`;
+  $('tirArmeChoix').value = lie ? String(lie.id) : (t.arme || !liste.length ? 'autre' : '');
   $('tirArme').value = lie ? '' : t.arme;
   $('tirArme').classList.toggle('cache', $('tirArmeChoix').value !== 'autre');
+  $('tirTypeAutre').value = t.arc ? 'arc' : 'feu';
   remplirCalibres('tirCalibre', 'tirCalibreAutre', t.calibre || '');
   $('tirMunition').value = t.munition;
   $('tirCoups').value = t.coups;
-  $('tirDistance').value = t.distance;
-  remplirSelectAutre('tirCible', 'tirCibleAutre', CIBLES.map((c) => ({ id: c, nom: c })), t.cible || 'C50');
+  $('tirVolee').value = String(parseInt(t.parVolee, 10) === 6 ? 6 : 3);
+  appliquerTypeTir(tirEstArc(), t);
   $('btnSupprimerTir').classList.toggle('cache', !modifier);
-  $('zoneStock').classList.toggle('cache', modifier || !munitions.length);
-  remplirStockTir();
   montrer('tirform');
+}
+
+// Le tir en cours est-il un tir à l'arc ?
+function tirEstArc() {
+  const a = armeDuFormulaire();
+  if (a) return estArc(a);
+  if (modeArc()) return true;
+  if (modeFeu()) return false;
+  return $('tirTypeAutre').value === 'arc';
+}
+
+// Adapte le formulaire du tir : arme à feu ou arc
+function appliquerTypeTir(arc, t) {
+  const etaitArc = !$('tirDistanceArc').classList.contains('cache');
+  const v = t || (etaitArc === arc
+    ? { distance: lireDistance(), cible: lireSelectAutre('tirCible', 'tirCibleAutre') }
+    : { distance: arc ? 18 : 25, cible: arc ? 'Blason 80 cm' : 'C50' });
+  $('tirTypeAutre').classList.toggle('cache', $('tirArmeChoix').value !== 'autre' || discipline !== 'deux');
+  $('lblTirArme').textContent = arc ? 'Arc' : (discipline === 'deux' && !$('tirArmeChoix').value ? 'Arme ou arc' : 'Arme');
+  $('tirArme').placeholder = arc ? "Nom de l'arc — ex. Hoyt Formula Xi" : "Nom de l'arme — ex. Glock 17";
+  $('zoneTirCalibre').classList.toggle('cache', arc);
+  $('lblTirMunition').textContent = arc ? 'Flèches (modèle)' : 'Munitions (marque, type)';
+  $('tirMunition').placeholder = arc ? 'ex. Easton X10' : 'ex. Geco 9 mm FMJ 124 gr';
+  remplirListe('listeMunitions', arc
+    ? [...munitions.filter(estFleche).map((m) => m.nom), ...seances.flatMap((s) => s.tirs).filter((x) => x.arc).map((x) => x.munition)]
+    : [...munitions.filter((m) => !estFleche(m)).map((m) => m.nom), ...seances.flatMap((s) => s.tirs).filter((x) => !x.arc).map((x) => x.munition)]);
+  $('lblTirCoups').textContent = arc ? 'Flèches tirées' : 'Nombre tiré';
+  $('lblTirCible').textContent = arc ? 'Blason' : 'Cible';
+  // Distance : liste pour l'arc, champ libre pour l'arme à feu
+  $('tirDistance').classList.toggle('cache', arc);
+  $('tirDistanceArc').classList.toggle('cache', !arc);
+  if (arc) {
+    remplirSelectAutre('tirDistanceArc', 'tirDistanceArcAutre', DISTANCES_ARC.map((d) => ({ id: String(d), nom: d + ' m' })), String(v.distance || 18));
+  } else {
+    $('tirDistanceArcAutre').classList.add('cache');
+    $('tirDistance').value = v.distance || 25;
+  }
+  const cibles = arc ? CIBLES_ARC : CIBLES;
+  const cibleOk = v.cible && (cibles.includes(v.cible) || (!CIBLES.includes(v.cible) && !CIBLES_ARC.includes(v.cible)));
+  remplirSelectAutre('tirCible', 'tirCibleAutre', cibles.map((c) => ({ id: c, nom: c })), cibleOk ? v.cible : (arc ? 'Blason 80 cm' : 'C50'));
+  $('zoneVolee').classList.toggle('cache', !arc);
+  const stocks = munitions.filter((m) => !estFleche(m));
+  $('zoneStock').classList.toggle('cache', arc || tirEnModification || !stocks.length);
+  remplirStockTir();
+}
+
+function lireDistance() {
+  return $('tirDistanceArc').classList.contains('cache') ? $('tirDistance').value : lireSelectAutre('tirDistanceArc', 'tirDistanceArcAutre');
 }
 
 function armeDuFormulaire() {
@@ -898,11 +1023,11 @@ function armeDuFormulaire() {
 function remplirStockTir() {
   const cal = lireSelectAutre('tirCalibre', 'tirCalibreAutre');
   const mun = $('tirMunition').value;
-  const tri = [...munitions].sort((a, b) => ((b.calibre === cal) - (a.calibre === cal)) || a.nom.localeCompare(b.nom));
+  const tri = munitions.filter((m) => !estFleche(m)).sort((a, b) => ((b.calibre === cal) - (a.calibre === cal)) || a.nom.localeCompare(b.nom));
   $('tirStock').innerHTML = '<option value="">— Ne pas déduire —</option>' +
     tri.map((m) => `<option value="${m.id}">${html(m.nom)}${m.calibre ? ' — ' + html(nomCalibre(m.calibre)) : ''} (${parseInt(m.quantite, 10) || 0})</option>`).join('');
-  const parNom = munitions.find((m) => memeTexte(m.nom, mun));
-  const memeCal = cal ? munitions.filter((m) => m.calibre === cal) : [];
+  const parNom = munitions.find((m) => !estFleche(m) && memeTexte(m.nom, mun));
+  const memeCal = cal ? munitions.filter((m) => !estFleche(m) && m.calibre === cal) : [];
   const choix = parNom || (memeCal.length === 1 ? memeCal[0] : null);
   $('tirStock').value = choix ? String(choix.id) : '';
 }
@@ -911,6 +1036,7 @@ function quandArmeChange() {
   $('tirArme').classList.toggle('cache', $('tirArmeChoix').value !== 'autre');
   if ($('tirArmeChoix').value === 'autre') $('tirArme').focus();
   if (a && a.calibre) remplirCalibres('tirCalibre', 'tirCalibreAutre', a.calibre);
+  appliquerTypeTir(tirEstArc());
   if (!$('tirMunition').value) {
     const tirs = seances.flatMap((s) => s.tirs).filter((t) => (a ? tirDeLArme(t, a) : memeTexte(t.arme, $('tirArme').value)));
     const der = tirs[tirs.length - 1];
@@ -920,27 +1046,31 @@ function quandArmeChange() {
 }
 $('tirArmeChoix').addEventListener('change', quandArmeChange);
 $('tirArme').addEventListener('change', quandArmeChange);
+$('tirTypeAutre').addEventListener('change', () => appliquerTypeTir(tirEstArc()));
 $('tirCalibre').onchangeSuite = remplirStockTir;
 $('tirMunition').addEventListener('change', remplirStockTir);
 
 
 async function enregistrerTir() {
+  const arc = tirEstArc();
   const valeurs = {
     arme: armeDuFormulaire() ? nomArme(armeDuFormulaire()) : $('tirArme').value.trim(),
-    calibre: lireSelectAutre('tirCalibre', 'tirCalibreAutre'),
+    calibre: arc ? '' : lireSelectAutre('tirCalibre', 'tirCalibreAutre'),
     munition: $('tirMunition').value.trim(),
     coups: $('tirCoups').value,
-    distance: $('tirDistance').value,
-    cible: lireSelectAutre('tirCible', 'tirCibleAutre')
+    distance: lireDistance(),
+    cible: lireSelectAutre('tirCible', 'tirCibleAutre'),
+    arc,
+    parVolee: arc ? $('tirVolee').value : ''
   };
-  if (!valeurs.arme) { message("Indique l'arme."); return; }
+  if (!valeurs.arme) { message(arc ? "Indique l'arc." : "Indique l'arme."); return; }
   const armeLiee = armeDuFormulaire() || trouverArme(valeurs.arme);
   valeurs.armeId = armeLiee ? armeLiee.id : null;
-  const stock = munitions.find((m) => String(m.id) === $('tirStock').value);
+  const stock = arc ? null : munitions.find((m) => !estFleche(m) && String(m.id) === $('tirStock').value);
   if (stock && !valeurs.munition) valeurs.munition = stock.nom;
   const nouveau = !(tirEnModification && tirActif);
   if (nouveau) {
-    tirActif = Object.assign({ id: Date.now(), photos: [] }, valeurs);
+    tirActif = Object.assign({ id: Date.now(), photos: [], volees: [] }, valeurs);
     seanceActive.tirs.push(tirActif);
   } else {
     Object.assign(tirActif, valeurs);
@@ -970,7 +1100,7 @@ async function photoTir(t) {
   const s = seanceActive;
   try {
     const noms = seances.flatMap((x) => x.tirs.flatMap((y) => y.photos.map((p) => p.nom)));
-    const base = `${s.date}_${nettoyer(t.arme) || 'Arme'}_${t.distance || 0}m_${nettoyer(t.cible)}_`;
+    const base = `${s.date}_${nettoyer(t.arme) || (t.arc ? 'Arc' : 'Arme')}_${t.distance || 0}m_${nettoyer(t.cible)}_`;
     let numero = t.photos.length + 1;
     while (noms.includes(base + String(numero).padStart(2, '0') + '.jpg')) numero++;
     const nom = base + String(numero).padStart(2, '0') + '.jpg';
@@ -1018,10 +1148,11 @@ function lierTirsAuxArmes() {
 function afficherRatelier() {
   const zone = $('listeArmesRatelier');
   zone.innerHTML = '';
-  if (!armes.length) zone.innerHTML = '<div class="vide">Ton râtelier est vide.</div>';
-  [...armes].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).forEach((a) => {
-    const infos = [a.categorie ? 'Cat. ' + a.categorie : '', nomCalibre(a.calibre),
-      a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : ''].filter(Boolean).join(' · ');
+  const liste = armesDuMode();
+  if (!liste.length) zone.innerHTML = `<div class="vide">${modeArc() ? "Tu n'as pas encore d'arc." : 'Ton râtelier est vide.'}</div>`;
+  [...liste].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).forEach((a) => {
+    const infos = (estArc(a) ? infosArc(a)
+      : [a.categorie ? 'Cat. ' + a.categorie : '', nomCalibre(a.calibre), a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : '']).filter(Boolean).join(' · ');
     const nb = seancesDeLArme(a).length;
     const coups = tirsDeLArme(a).reduce((t, x) => t + (parseInt(x.coups, 10) || 0), 0);
     const div = document.createElement('div');
@@ -1032,7 +1163,7 @@ function afficherRatelier() {
         <div class="haut">${html(a.nom)}${a.distinctif ? ` <span class="badge">${html(a.distinctif)}</span>` : ''}</div>
         <div class="bas">${html(infos)}</div>
       </div>
-      <div class="droite"><div class="nb">${pluriel(nb, 'séance')}</div>${coups ? `<div class="nb">${coups} coups</div>` : ''}</div>`;
+      <div class="droite"><div class="nb">${pluriel(nb, 'séance')}</div>${coups ? `<div class="nb">${coups} ${estArc(a) ? 'flèches' : 'coups'}</div>` : ''}</div>`;
     const img = div.querySelector('img');
     if (a.photos.length) afficherImage(img, a.photos[0]); else img.style.visibility = 'hidden';
     div.onclick = () => ouvrirArme(a.id);
@@ -1041,9 +1172,34 @@ function afficherRatelier() {
   montrer('ratelier');
 }
 
+// Lignes d'infos d'un arc
+function infosArc(a) {
+  return [a.typeArc || 'Arc', a.puissance ? a.puissance + ' livres' : '', a.allonge ? 'allonge ' + a.allonge + '"' : ''];
+}
+
+// Adapte le formulaire : arme à feu ou arc
+function appliquerTypeArme() {
+  const arc = $('armeType').value === 'arc';
+  montrerChamps('ecranArmeForm', '.champFeu', !arc);
+  montrerChamps('ecranArmeForm', '.champArc', arc);
+  if (arc) $('zoneRire').classList.add('cache');
+  else $('zoneRire').classList.toggle('cache', $('armeCategorie').value !== 'A');
+  $('lblArmeNom').textContent = arc ? "Nom de l'arc" : "Nom de l'arme";
+  $('armeNom').placeholder = arc ? 'ex. Hoyt Formula Xi' : 'ex. Glock 17 Gen5';
+  $('armeDistinctif').placeholder = arc ? 'ex. noir, le vieux, compétition…' : 'ex. noir, V2, neuf, le vieux…';
+  $('aideDistinctif').textContent = arc ? '(si tu as plusieurs arcs pareils)' : '(si tu as plusieurs armes pareilles)';
+}
+
 function ouvrirFormulaireArme(modifier) {
   armeEnModification = modifier;
-  const a = modifier && armeActive ? armeActive : { nom: '', distinctif: '', categorie: '', calibre: '', chargeurs: '', notes: '' };
+  const a = modifier && armeActive ? armeActive
+    : { nom: '', distinctif: '', categorie: '', calibre: '', chargeurs: '', notes: '', type: modeArc() ? 'arc' : 'feu' };
+  $('armeType').value = estArc(a) ? 'arc' : 'feu';
+  remplirSelectAutre('armeTypeArc', 'armeTypeArcAutre', TYPES_ARCS.map((t) => ({ id: t, nom: t })), a.typeArc || '', "Type d'arc…");
+  $('armePuissance').value = a.puissance || '';
+  $('armeAllonge').value = a.allonge || '';
+  $('armeViseur').value = a.viseur || '';
+  $('armeStabs').value = a.stabilisateurs || '';
   $('armeNom').value = a.nom;
   $('armeDistinctif').value = a.distinctif || '';
   $('armeCategorie').value = a.categorie;
@@ -1052,21 +1208,28 @@ function ouvrirFormulaireArme(modifier) {
   $('armeNotes').value = a.notes;
   $('armeRire').innerHTML = '<option value="">— choisir —</option>' +
     ARMES_POUR_RIRE.map((n) => `<option>${html(n)}</option>`).join('');
-  $('zoneRire').classList.toggle('cache', a.categorie !== 'A');
+  appliquerTypeArme();
   montrer('armeform');
 }
 
 async function enregistrerArme() {
+  const arc = $('armeType').value === 'arc';
   const valeurs = {
+    type: arc ? 'arc' : 'feu',
     nom: $('armeNom').value.trim(),
     distinctif: $('armeDistinctif').value.trim(),
-    categorie: $('armeCategorie').value,
-    calibre: lireSelectAutre('armeCalibre', 'armeCalibreAutre'),
-    chargeurs: $('armeChargeurs').value,
+    categorie: arc ? '' : $('armeCategorie').value,
+    calibre: arc ? '' : lireSelectAutre('armeCalibre', 'armeCalibreAutre'),
+    chargeurs: arc ? '' : $('armeChargeurs').value,
+    typeArc: arc ? lireSelectAutre('armeTypeArc', 'armeTypeArcAutre') : '',
+    puissance: arc ? $('armePuissance').value : '',
+    allonge: arc ? $('armeAllonge').value : '',
+    viseur: arc ? $('armeViseur').value.trim() : '',
+    stabilisateurs: arc ? $('armeStabs').value.trim() : '',
     notes: $('armeNotes').value.trim()
   };
-  valeurs.pourRire = ARMES_POUR_RIRE.includes(valeurs.nom);
-  if (!valeurs.nom) { message("Indique le nom de l'arme."); return; }
+  valeurs.pourRire = !arc && ARMES_POUR_RIRE.includes(valeurs.nom);
+  if (!valeurs.nom) { message(arc ? "Indique le nom de l'arc." : "Indique le nom de l'arme."); return; }
   if (armeEnModification && armeActive) {
     const ancien = armeActive.nom;
     if (ancien !== valeurs.nom || (armeActive.distinctif || '') !== valeurs.distinctif) {
@@ -1091,13 +1254,29 @@ function ouvrirArme(id) {
   const tirs = tirsDeLArme(a);
   const nbSeances = seancesDeLArme(a).length;
   const coupsTotal = tirs.reduce((t, x) => t + (parseInt(x.coups, 10) || 0), 0);
+  const arc = estArc(a);
   const lignes = [
-    a.categorie ? 'Catégorie ' + a.categorie : '',
-    a.calibre ? 'Calibre ' + nomCalibre(a.calibre) : '',
-    a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : '',
-    pluriel(nbSeances, 'séance') + (coupsTotal ? ` · ${coupsTotal} coups tirés` : ''),
+    ...(arc ? [
+      a.typeArc ? 'Arc ' + a.typeArc.toLowerCase() : '',
+      a.puissance ? 'Puissance ' + a.puissance + ' livres' : '',
+      a.allonge ? 'Allonge ' + a.allonge + ' pouces' : '',
+      a.viseur ? 'Viseur : ' + a.viseur : '',
+      a.stabilisateurs ? 'Stabilisateurs : ' + a.stabilisateurs : ''
+    ] : [
+      a.categorie ? 'Catégorie ' + a.categorie : '',
+      a.calibre ? 'Calibre ' + nomCalibre(a.calibre) : '',
+      a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : ''
+    ]),
+    pluriel(nbSeances, 'séance') + (coupsTotal ? ` · ${coupsTotal} ${arc ? 'flèches tirées' : 'coups tirés'}` : ''),
     a.accessoires.length ? a.accessoires.map((x) => x.type).join(' · ') : ''
   ].filter(Boolean);
+  $('aideAccessoires').textContent = arc ? 'Viseur, stabilisateur, repose-flèche, clicker…' : 'Red dot, lunette, détente allégée, silencieux…';
+  $('aideModifs').textContent = arc ? 'Réglages, pièces ajoutées ou changées…' : 'Organes de visée, détente, poignée…';
+  $('aideEntretien').textContent = arc ? 'Corde changée, réglages, réparations…' : 'Nettoyage, pièces changées…';
+  $('modifTexte').placeholder = arc ? 'ex. Nouveau repose-flèche' : 'ex. Détente allégée 2 kg';
+  $('entretienTexte').placeholder = arc ? 'ex. Corde changée' : 'ex. Nettoyage complet + huile';
+  $('accModele').placeholder = arc ? 'Marque, modèle — ex. Shibuya Ultima' : 'Marque, modèle — ex. Holosun 507C';
+  $('btnSupprimerArme').textContent = arc ? "Retirer l'arc" : "Retirer l'arme du râtelier";
   $('resumeArme').innerHTML = `
     <div class="haut">${html(a.nom)}${a.distinctif ? ` <span class="badge">${html(a.distinctif)}</span>` : ''}</div>
     ${lignes.map((l) => `<div class="bas">${html(l)}</div>`).join('')}
@@ -1114,7 +1293,7 @@ function ouvrirArme(id) {
   });
 
   afficherAccessoires();
-  remplirSelectAutre('accType', 'accTypeAutre', TYPES_ACCESSOIRES.map((t) => ({ id: t, nom: t })), '', 'Type d\'accessoire…');
+  remplirSelectAutre('accType', 'accTypeAutre', (arc ? TYPES_ACCESSOIRES_ARC : TYPES_ACCESSOIRES).map((t) => ({ id: t, nom: t })), '', 'Type d\'accessoire…');
   $('accModele').value = '';
   $('accNotes').value = '';
   afficherJournal('listeModifs', a.modifs, 'Aucune modification notée.');
@@ -1206,7 +1385,7 @@ async function imageArme(source) {
   if (sansNatif()) return;
   const a = armeActive;
   try {
-    const base = `Ratelier/${nettoyer(a.nom) || 'Arme'}_`;
+    const base = `Ratelier/${nettoyer(a.nom) || (estArc(a) ? 'Arc' : 'Arme')}_`;
     let numero = a.photos.length + 1;
     while (a.photos.includes(base + String(numero).padStart(2, '0') + '.jpg')) numero++;
     const nom = base + String(numero).padStart(2, '0') + '.jpg';
@@ -1220,7 +1399,7 @@ async function imageArme(source) {
 
 async function supprimerArme() {
   if (!armeActive) return;
-  if (!confirm(`Retirer « ${armeActive.nom} » du râtelier ?\nLes photos restent dans Documents/TirCoach/Ratelier.`)) return;
+  if (!confirm(`Retirer « ${armeActive.nom} » ${estArc(armeActive) ? 'de mes arcs' : 'du râtelier'} ?\nLes photos restent dans Documents/TirCoach/Ratelier.`)) return;
   armes = armes.filter((a) => a.id !== armeActive.id);
   armeActive = null;
   await sauver();
@@ -1228,8 +1407,9 @@ async function supprimerArme() {
 }
 
 $('armeCategorie').addEventListener('change', () => {
-  $('zoneRire').classList.toggle('cache', $('armeCategorie').value !== 'A');
+  $('zoneRire').classList.toggle('cache', $('armeCategorie').value !== 'A' || $('armeType').value === 'arc');
 });
+$('armeType').addEventListener('change', appliquerTypeArme);
 $('armeRire').addEventListener('change', () => {
   if (!$('armeRire').value) return;
   $('armeNom').value = $('armeRire').value;
@@ -1241,35 +1421,55 @@ $('armeRire').addEventListener('change', () => {
 
 function nomCalibre(v) { if (!v || v === 'autre') return ''; const c = CALIBRES.find((x) => x.id === v); return c ? c.nom : v; }
 
+// Adapte le formulaire d'ajout : munitions ou flèches
+function appliquerTypeStock() {
+  const fle = modeArc() || (discipline === 'deux' && $('stockType').value === 'fleche');
+  montrerChamps('ecranMunitions', '.formStock .champMun', !fle);
+  montrerChamps('ecranMunitions', '.formStock .champFle', fle);
+  if (fle) $('stockCalibreAutre').classList.add('cache');
+  else $('stockCalibreAutre').classList.toggle('cache', $('stockCalibre').value !== 'autre');
+  $('titreAjoutStock').textContent = fle ? 'Ajouter des flèches' : 'Ajouter une munition';
+  $('stockNom').placeholder = fle ? 'Modèle — ex. Easton X10' : 'Marque, type — ex. Geco FMJ 124 gr';
+  $('stockQte').placeholder = fle ? 'Nombre de flèches' : 'Quantité';
+}
+$('stockType').addEventListener('change', appliquerTypeStock);
+
 function afficherMunitions() {
   remplirCalibres('stockCalibre', 'stockCalibreAutre', '');
+  if (modeArc()) $('stockType').value = 'fleche';
+  else if (modeFeu()) $('stockType').value = 'munition';
+  appliquerTypeStock();
   const zone = $('listeStock');
   zone.innerHTML = '';
-  if (!munitions.length) zone.innerHTML = '<div class="vide">Aucune munition enregistrée.</div>';
-  [...munitions].sort((a, b) => (nomCalibre(a.calibre) + a.nom).localeCompare(nomCalibre(b.calibre) + b.nom)).forEach((m) => {
+  const liste = munitions.filter((m) => (modeArc() ? estFleche(m) : modeFeu() ? !estFleche(m) : true));
+  if (!liste.length) zone.innerHTML = `<div class="vide">${modeArc() ? 'Aucune flèche enregistrée.' : 'Aucune munition enregistrée.'}</div>`;
+  [...liste].sort((a, b) => (estFleche(a) - estFleche(b)) || (nomCalibre(a.calibre) + a.nom).localeCompare(nomCalibre(b.calibre) + b.nom)).forEach((m) => {
+    const fle = estFleche(m);
+    const detailsFle = fle ? [m.spine ? 'Spine ' + m.spine : '', m.pointes ? 'Pointes ' + m.pointes : '', m.plumes ? 'Plumes ' + m.plumes : ''].filter(Boolean).join(' · ') : '';
     const div = document.createElement('div');
     div.className = 'carte stock';
     div.innerHTML = `
       <div class="ligneListe">
         <div class="milieu">
-          <div class="nomStock">${html(m.nom)}</div>
-          ${m.calibre ? `<div class="bas">${html(nomCalibre(m.calibre))}</div>` : ''}
+          <div class="nomStock">${fle ? '&#127993; ' : ''}${html(m.nom)}</div>
+          ${!fle && m.calibre ? `<div class="bas">${html(nomCalibre(m.calibre))}</div>` : ''}
+          ${detailsFle ? `<div class="bas">${html(detailsFle)}</div>` : ''}
         </div>
         <button class="qte">${parseInt(m.quantite, 10) || 0}</button>
       </div>
       ${m.photo ? '<img class="photoStock" alt="">' : ''}
       <div class="boutons">
-        <button class="moins" data-d="-50">−50</button>
+        ${fle ? '' : '<button class="moins" data-d="-50">−50</button>'}
         <button class="moins" data-d="-10">−10</button>
         <button class="moins" data-d="-1">−1</button>
         <button class="plus" data-d="1">+1</button>
         <button class="plus" data-d="10">+10</button>
-        <button class="plus" data-d="50">+50</button>
+        ${fle ? '' : '<button class="plus" data-d="50">+50</button>'}
       </div>
       <div class="liensStock">
         <button class="lienPetit btnPhotoStock">&#128247; Photo</button>
         <button class="lienPetit btnGalerieStock">&#128444;&#65039; Galerie</button>
-        <button class="lienPetit btnCalibreStock">Calibre</button>
+        ${fle ? '<button class="lienPetit btnCalibreStock">Détails</button>' : '<button class="lienPetit btnCalibreStock">Calibre</button>'}
         <button class="lienPetit btnSupprStock">Supprimer</button>
       </div>
       <div class="zoneCal formStock cache"></div>`;
@@ -1298,13 +1498,26 @@ function afficherMunitions() {
       const z = div.querySelector('.zoneCal');
       z.classList.toggle('cache');
       if (z.classList.contains('cache')) return;
+      if (fle) {
+        z.innerHTML = `<input type="text" class="fSpine" placeholder="Spine — ex. 600"><input type="text" class="fPointes" placeholder="Pointes — ex. 110 grains"><input type="text" class="fPlumes" placeholder="Plumes"><button class="petit okCal">OK</button>`;
+        z.querySelector('.fSpine').value = m.spine || '';
+        z.querySelector('.fPointes').value = m.pointes || '';
+        z.querySelector('.fPlumes').value = m.plumes || '';
+        z.querySelector('.okCal').onclick = async () => {
+          m.spine = z.querySelector('.fSpine').value.trim();
+          m.pointes = z.querySelector('.fPointes').value.trim();
+          m.plumes = z.querySelector('.fPlumes').value.trim();
+          await sauver(); afficherMunitions();
+        };
+        return;
+      }
       const idS = 'cal' + m.id, idT = 'calT' + m.id;
       z.innerHTML = `<select id="${idS}"></select><input type="text" id="${idT}" class="cache champAutre" placeholder="Écris le calibre"><button class="petit okCal">OK</button>`;
       remplirCalibres(idS, idT, m.calibre);
       z.querySelector('.okCal').onclick = async () => { m.calibre = lireSelectAutre(idS, idT); await sauver(); afficherMunitions(); };
     };
     div.querySelector('.btnSupprStock').onclick = async () => {
-      if (!confirm(`Supprimer « ${m.nom} » du stock ?`)) return;
+      if (!confirm(`Supprimer « ${m.nom} » ${fle ? '' : 'du stock '}?`)) return;
       munitions = munitions.filter((x) => x.id !== m.id);
       await sauver();
       afficherMunitions();
@@ -1317,7 +1530,7 @@ function afficherMunitions() {
 async function imageMunition(m, source) {
   if (sansNatif()) return;
   try {
-    const nom = `Munitions/${nettoyer(m.nom) || 'Munition'}_${Date.now()}.jpg`;
+    const nom = `Munitions/${nettoyer(m.nom) || (estFleche(m) ? 'Fleches' : 'Munition')}_${Date.now()}.jpg`;
     if (!(await obtenirImage(source, nom))) return;
     m.photo = nom;
     await sauver();
@@ -1326,12 +1539,28 @@ async function imageMunition(m, source) {
 }
 
 async function ajouterMunition() {
-  const calibre = lireSelectAutre('stockCalibre', 'stockCalibreAutre');
-  let nom = $('stockNom').value.trim();
+  const fle = modeArc() || (discipline === 'deux' && $('stockType').value === 'fleche');
   const qte = parseInt($('stockQte').value, 10) || 0;
+  let nom = $('stockNom').value.trim();
+  if (fle) {
+    const details = { spine: $('stockSpine').value.trim(), pointes: $('stockPointes').value.trim(), plumes: $('stockPlumes').value.trim() };
+    if (!nom) { message('Indique le modèle des flèches.'); return; }
+    const existe = munitions.find((m) => estFleche(m) && memeTexte(m.nom, nom));
+    if (existe) {
+      existe.quantite = (parseInt(existe.quantite, 10) || 0) + qte;
+      Object.keys(details).forEach((k) => { if (details[k]) existe[k] = details[k]; });
+    } else {
+      munitions.push(Object.assign({ id: Date.now(), type: 'fleche', nom, calibre: '', quantite: qte, photo: '' }, details));
+    }
+    ['stockNom', 'stockQte', 'stockSpine', 'stockPointes', 'stockPlumes'].forEach((id) => { $(id).value = ''; });
+    await sauver();
+    afficherMunitions();
+    return;
+  }
+  const calibre = lireSelectAutre('stockCalibre', 'stockCalibreAutre');
   if (!nom && !calibre) { message('Indique le calibre ou le nom de la munition.'); return; }
   if (!nom) nom = nomCalibre(calibre);
-  const existe = munitions.find((m) => memeTexte(m.nom, nom));
+  const existe = munitions.find((m) => !estFleche(m) && memeTexte(m.nom, nom));
   if (existe) {
     existe.quantite = (parseInt(existe.quantite, 10) || 0) + qte;
     if (calibre) existe.calibre = calibre;
@@ -1530,8 +1759,10 @@ function afficherLicence() {
   $('licenceFin').value = licence.fin || '';
   $('certificatFin').value = licence.certificatFin || '';
   $('btnNumeroGrand').textContent = licence.numero || '—';
-  [['imageLicence', 'image', 'btnChoisirLicence', "l'image de ma licence"],
-   ['imageCertificat', 'certificatImage', 'btnChoisirCertificat', "l'image du certificat"]].forEach(([idImg, cle]) => {
+  $('licenceNumeroFfta').value = licence.numeroFfta || '';
+  $('licenceFinFfta').value = licence.finFfta || '';
+  $('btnNumeroGrandFfta').textContent = licence.numeroFfta || '—';
+  [['imageLicence', 'image'], ['imageLicenceFfta', 'imageFfta'], ['imageCertificat', 'certificatImage']].forEach(([idImg, cle]) => {
     const img = $(idImg);
     if (licence[cle]) { img.classList.remove('cache'); afficherImage(img, licence[cle]); img.onclick = () => voirPhoto(licence[cle]); }
     else img.classList.add('cache');
@@ -1542,6 +1773,8 @@ function afficherLicence() {
 async function enregistrerLicence() {
   licence.numero = $('licenceNumero').value.trim();
   licence.fin = $('licenceFin').value;
+  licence.numeroFfta = $('licenceNumeroFfta').value.trim();
+  licence.finFfta = $('licenceFinFfta').value;
   licence.certificatFin = $('certificatFin').value;
   await sauver();
   await programmerRappels();
@@ -1564,10 +1797,12 @@ async function choisirImageDocument(cle, chemin, mode) {
   } catch (e) { erreurPhoto(e); }
 }
 
-function numeroEnGrand() {
-  if (!licence.numero) { message("Enregistre d'abord ton numéro de licence."); return; }
-  $('grandNumeroTexte').textContent = licence.numero;
-  $('grandNumeroTexte').style.fontSize = Math.min(24, 130 / licence.numero.length) + 'vw';
+function numeroEnGrand(ffta) {
+  const numero = ffta ? licence.numeroFfta : licence.numero;
+  if (!numero) { message("Enregistre d'abord ton numéro de licence."); return; }
+  $('grandNumeroTitre').textContent = ffta ? 'Licence FFTA' : 'Licence FFTir';
+  $('grandNumeroTexte').textContent = numero;
+  $('grandNumeroTexte').style.fontSize = Math.min(24, 130 / numero.length) + 'vw';
   $('grandNumero').classList.remove('cache');
 }
 
@@ -1622,8 +1857,9 @@ function texteRappel() {
 
 function ouvrirFormulairePapier(modifier) {
   papierEnModification = modifier;
-  const p = modifier && papierActif ? papierActif : { categorie: 'armes', titre: '', fin: '', notes: '' };
-  remplirSelectAutre('papierCategorie', 'papierCategorieAutre', CATEGORIES_PAPIERS.filter((c) => c.id !== 'autre'), p.categorie === 'autre' ? (p.categorieTexte || 'autre') : p.categorie);
+  const p = modifier && papierActif ? papierActif : { categorie: modeArc() ? 'assurance' : 'armes', titre: '', fin: '', notes: '' };
+  const cats = CATEGORIES_PAPIERS.filter((c) => c.id !== 'autre' && (!modeArc() || !['armes', 'autorisation'].includes(c.id) || c.id === p.categorie));
+  remplirSelectAutre('papierCategorie', 'papierCategorieAutre', cats, p.categorie === 'autre' ? (p.categorieTexte || 'autre') : p.categorie);
   $('papierCategorie').onchangeSuite = texteRappel;
   $('papierTitre').value = p.titre;
   $('papierFin').value = p.fin;
@@ -1791,10 +2027,12 @@ function restaurerSauvegarde(fichier) {
       munitions = d.munitions || [];
       standsPerso = d.standsPerso || [];
       controles = (d.controles || []).filter((c) => !String(c.id).startsWith('base-'));
-      licence = Object.assign({ numero: '', fin: '', image: '', certificatFin: '', certificatImage: '' }, d.licence || {});
+      licence = Object.assign({}, LICENCE_VIDE, d.licence || {});
+      if (['feu', 'arc', 'deux'].includes(d.discipline)) discipline = d.discipline;
       papiers = d.papiers || [];
       notesBloc = d.notes || [];
       lierTirsAuxArmes();
+      appliquerDiscipline();
       await sauver();
       await programmerRappels();
       message('Sauvegarde restaurée');
@@ -1811,10 +2049,17 @@ function verifierAccord() {
   $('btnAccord').onclick = () => {
     try { localStorage.setItem(CLES.accord, JSON.stringify({ date: new Date().toISOString() })); } catch (e) {}
     $('ecranBienvenue').classList.add('cache');
+    if (!discipline) $('ecranDiscipline').classList.remove('cache');
     programmerRappels();
   };
   if (!charger(CLES.accord, null)) $('ecranBienvenue').classList.remove('cache');
+  else if (!discipline) $('ecranDiscipline').classList.remove('cache');
 }
+
+document.querySelectorAll('.choixDisc').forEach((b) => {
+  b.onclick = () => { choisirDiscipline(b.dataset.d); $('ecranDiscipline').classList.add('cache'); };
+});
+$('choixDiscipline').onchange = () => { choisirDiscipline($('choixDiscipline').value); message('Discipline enregistrée'); };
 
 // =====================================================================
 // Jeu de précision (repris du site du T.A.A., scores en local)
@@ -2013,7 +2258,10 @@ $('btnChoisirLicence').onclick = () => choisirImageDocument('image', 'Papiers/li
 $('btnChoisirCertificat').onclick = () => choisirImageDocument('certificatImage', 'Papiers/certificat-medical.jpg');
 $('btnFichierLicence').onclick = () => choisirImageDocument('image', 'Papiers/licence.jpg', 'fichier');
 $('btnFichierCertificat').onclick = () => choisirImageDocument('certificatImage', 'Papiers/certificat-medical.jpg', 'fichier');
-$('btnNumeroGrand').onclick = numeroEnGrand;
+$('btnNumeroGrand').onclick = () => numeroEnGrand(false);
+$('btnNumeroGrandFfta').onclick = () => numeroEnGrand(true);
+$('btnChoisirLicenceFfta').onclick = () => choisirImageDocument('imageFfta', 'Papiers/licence-ffta.jpg');
+$('btnFichierLicenceFfta').onclick = () => choisirImageDocument('imageFfta', 'Papiers/licence-ffta.jpg', 'fichier');
 $('grandNumero').onclick = () => $('grandNumero').classList.add('cache');
 
 $('visionneuse').onclick = () => $('visionneuse').classList.add('cache');
@@ -2058,6 +2306,7 @@ async function afficherVersion() {
 }
 
 afficherVersion();
+appliquerDiscipline();
 lierTirsAuxArmes();
 verifierAccord();
 if (charger(CLES.accord, null)) programmerRappels();

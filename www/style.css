@@ -434,3 +434,22 @@ input, select, textarea {
 .calcClics { display: grid; gap: 8px; margin-top: 10px; }
 .calcClics .resultat { font-size: 20px; font-weight: 800; color: var(--or); text-align: center; min-height: 1.4em; }
 .assiduite .datesComptees { color: var(--gris); font-size: 14px; }
+
+/* ---------- V17 : arc (discipline, flèches, volées) ---------- */
+body.mode-arc .seulFeu, body.mode-feu .seulArc,
+body.mode-feu .seulDeux, body.mode-arc .seulDeux { display: none !important; }
+.tuile b { font-weight: 600; }
+#ecranDiscipline {
+  position: fixed; inset: 0; z-index: 41; background: var(--fond); overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: calc(30px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+#ecranDiscipline .gros { width: 100%; max-width: 360px; }
+.volees { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.volee { background: var(--fond); border: 1px solid var(--bord); border-radius: 8px; padding: 4px 8px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.volee b { color: var(--or); }
+.volee button { background: none; border: none; color: var(--gris); font-size: 14px; padding: 0 2px; }
+.ajoutVolee { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.ajoutVolee input { flex: 1; }
+#ecranLicence > .seulFeu, #ecranLicence > .seulArc { display: flex; flex-direction: column; gap: 14px; }
