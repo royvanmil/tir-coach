@@ -1,4 +1,4 @@
-// Tir Coach — V17
+// Tir Coach — V20
 // Carnet de tir (séances multi-armes, note, tirs contrôlés), râtelier, munitions (calibres),
 // stands & ouvertures, tirs de contrôle, licence & certificat (rappels), démarches, apprendre
 // V17 : tir à l'arc (choix de la discipline, arcs, flèches, blasons, volées, licence FFTA)
@@ -19,7 +19,8 @@ const CLES = {
   avis: 'tircoach-avis',
   scores: 'tircoach-scores',
   notes: 'tircoach-notes',
-  discipline: 'tircoach-discipline'
+  discipline: 'tircoach-discipline',
+  cibles: 'tircoach-cibles'
 };
 
 // =====================================================================
@@ -230,6 +231,7 @@ let standsPerso = charger(CLES.stands, []);
 let controles = charger(CLES.controles, []).filter((c) => !String(c.id).startsWith('base-'));
 let papiers = charger(CLES.papiers, []);
 let notesBloc = charger(CLES.notes, []);
+let cibles = charger(CLES.cibles, []);
 const LICENCE_VIDE = { numero: '', fin: '', image: '', numeroFfta: '', finFfta: '', imageFfta: '', certificatFin: '', certificatImage: '' };
 let licence = Object.assign({}, LICENCE_VIDE, charger(CLES.licence, {}));
 // Discipline : 'feu', 'arc' ou 'deux' (vide = pas encore choisie)
@@ -275,7 +277,7 @@ function migrerSeances(liste) {
 }
 
 function donneesCompletes() {
-  return { appli: 'Tir Coach', version: 17, date: new Date().toISOString(), discipline, seances, armes, munitions, standsPerso, controles, licence, papiers, notes: notesBloc };
+  return { appli: 'Tir Coach', version: 17, date: new Date().toISOString(), discipline, seances, armes, munitions, standsPerso, controles, licence, papiers, notes: notesBloc, cibles };
 }
 
 async function sauver() {
@@ -289,6 +291,7 @@ async function sauver() {
     localStorage.setItem(CLES.papiers, JSON.stringify(papiers));
     localStorage.setItem(CLES.notes, JSON.stringify(notesBloc));
     localStorage.setItem(CLES.discipline, JSON.stringify(discipline));
+    localStorage.setItem(CLES.cibles, JSON.stringify(cibles));
   } catch (e) {}
   if (natif) {
     try {
@@ -487,6 +490,7 @@ function voirPhoto(nom) {
   $('nomGrand').textContent = nom.split('/').pop();
   $('imageGrande').removeAttribute('src');
   $('visionneuse').classList.remove('tourne', 'avecPdf');
+  remettreZoom();
   $('pagesPdf').classList.add('cache');
   $('pagesPdf').innerHTML = '';
   $('imageGrande').classList.remove('cache');
@@ -675,11 +679,11 @@ async function programmerRappels() {
 // =====================================================================
 
 const ECRANS = ['Menu', 'Carnet', 'Form', 'Seance', 'TirForm', 'Ratelier', 'ArmeForm', 'Arme',
-  'Munitions', 'Stands', 'Stand', 'StandForm', 'Controles', 'Licence', 'Demarches', 'Apprendre', 'Infos', 'Papiers', 'PapierForm', 'Papier', 'Jeu', 'Notes', 'NoteForm'];
+  'Munitions', 'Stands', 'Stand', 'StandForm', 'Controles', 'Licence', 'Demarches', 'Apprendre', 'Infos', 'Papiers', 'PapierForm', 'Papier', 'Jeu', 'Notes', 'NoteForm', 'Cibles', 'CibleForm'];
 const TITRES = {
   menu: 'Tir Coach', carnet: 'Carnet de tir', seance: 'Séance', ratelier: 'Mon râtelier', arme: 'Arme',
   munitions: 'Munitions', stands: 'Stands & ouvertures', stand: 'Stand', controles: 'Dates tirs de contrôle', notes: 'Bloc-notes',
-  licence: 'Licence & certificat', demarches: 'Démarches', apprendre: 'Apprendre', infos: 'À propos', papiers: 'Mes papiers', papier: 'Papier', jeu: 'Jeu de précision'
+  licence: 'Licence & certificat', demarches: 'Démarches', apprendre: 'Apprendre', infos: 'À propos', papiers: 'Mes papiers', papier: 'Papier', jeu: 'Jeu de précision', cibles: 'Mes cibles'
 };
 
 function montrer(nom) {
@@ -695,7 +699,8 @@ function montrer(nom) {
     arme: estArc(armeActive) ? 'Arc' : 'Arme',
     standform: standEnModification ? 'Modifier le stand' : 'Nouveau stand',
     papierform: papierEnModification ? 'Modifier le papier' : 'Nouveau papier',
-    noteform: noteActive ? 'Modifier la note' : 'Nouvelle note'
+    noteform: noteActive ? 'Modifier la note' : 'Nouvelle note',
+    cibleform: cibleActive ? 'Modifier la cible' : 'Nouvelle cible'
   };
   $('titre').textContent = titres[nom] || TITRES[nom] || 'Tir Coach';
   if (nom === 'menu') afficherAlertes();
@@ -710,7 +715,8 @@ function retour() {
     case 'menu': montrer('accueil'); return true;
     case 'infos': montrer(depuisMenu ? 'menu' : 'accueil'); return true;
     case 'carnet': case 'ratelier': case 'munitions': case 'stands':
-    case 'controles': case 'licence': case 'demarches': case 'apprendre': case 'papiers': case 'jeu': case 'notes': montrer('menu'); return true;
+    case 'controles': case 'licence': case 'demarches': case 'apprendre': case 'papiers': case 'jeu': case 'notes': case 'cibles': montrer('menu'); return true;
+    case 'cibleform': retourCible(); return true;
     case 'noteform': afficherNotes(); return true;
     case 'papier': afficherPapiers(); return true;
     case 'papierform':
@@ -860,6 +866,7 @@ function ouvrirSeance(id) {
   const zone = $('listeTirs');
   zone.innerHTML = '';
   s.tirs.forEach((t) => zone.appendChild(carteTir(t)));
+  afficherCiblesSeance(s);
   montrer('seance');
 }
 
@@ -1152,7 +1159,7 @@ function afficherRatelier() {
   if (!liste.length) zone.innerHTML = `<div class="vide">${modeArc() ? "Tu n'as pas encore d'arc." : 'Ton râtelier est vide.'}</div>`;
   [...liste].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).forEach((a) => {
     const infos = (estArc(a) ? infosArc(a)
-      : [a.categorie ? 'Cat. ' + a.categorie : '', nomCalibre(a.calibre), a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : '']).filter(Boolean).join(' · ');
+      : [a.categorie ? 'Cat. ' + a.categorie : '', [nomCalibre(a.calibre), nomCalibre(a.calibre2)].filter(Boolean).join(' / '), a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : '']).filter(Boolean).join(' · ');
     const nb = seancesDeLArme(a).length;
     const coups = tirsDeLArme(a).reduce((t, x) => t + (parseInt(x.coups, 10) || 0), 0);
     const div = document.createElement('div');
@@ -1204,6 +1211,7 @@ function ouvrirFormulaireArme(modifier) {
   $('armeDistinctif').value = a.distinctif || '';
   $('armeCategorie').value = a.categorie;
   remplirCalibres('armeCalibre', 'armeCalibreAutre', a.calibre);
+  remplirCalibres('armeCalibre2', 'armeCalibre2Autre', a.calibre2 || '');
   $('armeChargeurs').value = a.chargeurs;
   $('armeNotes').value = a.notes;
   $('armeRire').innerHTML = '<option value="">— choisir —</option>' +
@@ -1220,6 +1228,7 @@ async function enregistrerArme() {
     distinctif: $('armeDistinctif').value.trim(),
     categorie: arc ? '' : $('armeCategorie').value,
     calibre: arc ? '' : lireSelectAutre('armeCalibre', 'armeCalibreAutre'),
+    calibre2: arc ? '' : lireSelectAutre('armeCalibre2', 'armeCalibre2Autre'),
     chargeurs: arc ? '' : $('armeChargeurs').value,
     typeArc: arc ? lireSelectAutre('armeTypeArc', 'armeTypeArcAutre') : '',
     puissance: arc ? $('armePuissance').value : '',
@@ -1264,7 +1273,7 @@ function ouvrirArme(id) {
       a.stabilisateurs ? 'Stabilisateurs : ' + a.stabilisateurs : ''
     ] : [
       a.categorie ? 'Catégorie ' + a.categorie : '',
-      a.calibre ? 'Calibre ' + nomCalibre(a.calibre) : '',
+      a.calibre ? 'Calibre ' + [nomCalibre(a.calibre), nomCalibre(a.calibre2)].filter(Boolean).join(' / ') : '',
       a.chargeurs ? pluriel(parseInt(a.chargeurs, 10), 'chargeur') : ''
     ]),
     pluriel(nbSeances, 'séance') + (coupsTotal ? ` · ${coupsTotal} ${arc ? 'flèches tirées' : 'coups tirés'}` : ''),
@@ -2031,6 +2040,7 @@ function restaurerSauvegarde(fichier) {
       if (['feu', 'arc', 'deux'].includes(d.discipline)) discipline = d.discipline;
       papiers = d.papiers || [];
       notesBloc = d.notes || [];
+      cibles = d.cibles || [];
       lierTirsAuxArmes();
       appliquerDiscipline();
       await sauver();
@@ -2195,6 +2205,265 @@ function afficherApprendre() {
 }
 
 // =====================================================================
+// Mes cibles (V20) : photo, date, nom, arme + calibre, balles en cible, points, annotations
+// =====================================================================
+
+let cibleActive = null;     // cible en cours de modification (null = nouvelle)
+let cibleBrouillon = null;  // valeurs du formulaire en cours
+let cibleRetour = 'cibles'; // écran de retour : 'cibles' ou 'seance'
+
+// Les calibres d'une arme (calibre principal + 2e calibre)
+function calibresDeLArme(a) {
+  if (!a || estArc(a)) return [];
+  return [...new Set([a.calibre, a.calibre2].filter((c) => c && c !== 'autre'))];
+}
+
+function trierCibles(liste) {
+  return [...liste].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id - a.id));
+}
+
+function armeDeCible(c) { return c.armeId ? armes.find((a) => a.id === c.armeId) : null; }
+
+// Une ligne de la liste des cibles
+function ligneCible(c, depuis) {
+  const a = armeDeCible(c);
+  const nomA = a ? nomArme(a) : c.arme;
+  const arc = a ? estArc(a) : !!c.arc;
+  const bas = [dateFr(c.date), nomA, c.calibre ? nomCalibre(c.calibre) : ''].filter(Boolean).join(' · ');
+  const balles = c.touches !== '' && c.touches != null ? `${c.touches}${c.tirees ? '/' + c.tirees : ''}` : '';
+  const points = c.points !== '' && c.points != null ? `${c.points}${c.pointsMax ? '/' + c.pointsMax : ''} pts` : '';
+  const div = document.createElement('div');
+  div.className = 'carte ligneListe';
+  div.innerHTML = `
+    <img class="miniature" alt="">
+    <div class="milieu">
+      <div class="haut">${html(c.nom || 'Cible')}</div>
+      <div class="bas">${html(bas)}</div>
+      ${c.annotation ? `<div class="bas annotCourte">${html(c.annotation)}</div>` : ''}
+    </div>
+    <div class="droite">${balles ? `<div class="score">${html(balles)}</div><div class="nb">${arc ? 'flèches' : 'balles'}</div>` : ''}${points ? `<div class="nb">${html(points)}</div>` : ''}</div>`;
+  const img = div.querySelector('img');
+  if (c.photo) afficherImage(img, c.photo); else img.style.visibility = 'hidden';
+  div.onclick = () => ouvrirCible(c.id, depuis);
+  return div;
+}
+
+function afficherCibles() {
+  cibleRetour = 'cibles';
+  const zone = $('listeCibles');
+  zone.innerHTML = '';
+  if (!cibles.length) zone.innerHTML = '<div class="vide">Pas encore de cible.</div>';
+  trierCibles(cibles).forEach((c) => zone.appendChild(ligneCible(c, 'cibles')));
+  montrer('cibles');
+}
+
+// Les cibles du même jour, dans la séance du carnet
+function afficherCiblesSeance(s) {
+  const zone = $('ciblesSeance');
+  zone.innerHTML = '';
+  const liste = trierCibles(cibles.filter((c) => c.date === s.date));
+  if (!liste.length) { zone.classList.add('cache'); return; }
+  zone.classList.remove('cache');
+  zone.insertAdjacentHTML('beforeend', `<h2 class="titreBloc">Mes cibles du jour</h2>`);
+  liste.forEach((c) => zone.appendChild(ligneCible(c, 'seance')));
+}
+
+function ouvrirCible(id, depuis) {
+  cibleRetour = depuis || 'cibles';
+  cibleActive = id ? cibles.find((c) => c.id === id) : null;
+  if (id && !cibleActive) return afficherCibles();
+  const derniere = trierCibles(cibles)[0] || {};
+  cibleBrouillon = cibleActive ? Object.assign({}, cibleActive)
+    : { id: 0, date: aujourdhui(), nom: '', photo: '', armeId: derniere.armeId || null, arme: '', calibre: '', touches: '', tirees: derniere.tirees || '', points: '', pointsMax: derniere.pointsMax || '', annotation: '' };
+  const c = cibleBrouillon;
+  $('cibleDate').value = c.date || aujourdhui();
+  $('cibleNom').value = c.nom || '';
+  // Arme : liste du râtelier, ou « Autre » à écrire
+  const lie = armeDeCible(c);
+  const liste = armesDuMode();
+  if (lie && !liste.includes(lie)) liste.push(lie);
+  $('lblCibleArme').textContent = modeArc() ? 'Arc' : modeFeu() ? 'Arme' : 'Arme ou arc';
+  $('cibleArmeChoix').innerHTML = `<option value="">${modeArc() ? "Choisis l'arc…" : modeFeu() ? "Choisis l'arme…" : "Choisis l'arme ou l'arc…"}</option>` +
+    [...liste].sort((a, b) => nomArme(a).localeCompare(nomArme(b))).map((a) => `<option value="${a.id}">${html(nomArme(a))}</option>`).join('') +
+    `<option value="autre">${modeArc() ? 'Autre… (pas dans mes arcs)' : 'Autre… (pas dans mon râtelier)'}</option>`;
+  $('cibleArmeChoix').value = lie ? String(lie.id) : (c.arme ? 'autre' : '');
+  $('cibleArmeAutre').value = lie ? '' : (c.arme || '');
+  $('cibleArmeChoix').onchange = () => cibleArmeChange(true);
+  cibleArmeChange(false);
+  $('cibleTouches').value = c.touches || '';
+  $('cibleTirees').value = c.tirees || '';
+  $('ciblePoints').value = c.points || '';
+  $('ciblePointsMax').value = c.pointsMax || '';
+  $('cibleAnnot').value = c.annotation || '';
+  afficherPhotoCible();
+  $('btnSupprimerCible').classList.toggle('cache', !cibleActive);
+  montrer('cibleform');
+}
+
+// Arme choisie → calibres proposés (1 seul : mis tout seul ; 2 : on choisit)
+function cibleArmeChange(changement) {
+  const v = $('cibleArmeChoix').value;
+  $('cibleArmeAutre').classList.toggle('cache', v !== 'autre');
+  if (changement && v === 'autre') $('cibleArmeAutre').focus();
+  const a = v && v !== 'autre' ? armes.find((x) => String(x.id) === v) : null;
+  const arc = a ? estArc(a) : modeArc();
+  $('zoneCibleCalibre').classList.toggle('cache', arc);
+  $('lblCibleBalles').textContent = arc ? 'Flèches en cible' : 'Balles en cible';
+  const cals = calibresDeLArme(a);
+  const valeur = changement ? '' : (cibleBrouillon.calibre || '');
+  if (cals.length) remplirSelectAutre('cibleCalibre', 'cibleCalibreAutre', cals.map((id) => ({ id, nom: nomCalibre(id) })), valeur || cals[0], '');
+  else remplirCalibres('cibleCalibre', 'cibleCalibreAutre', valeur);
+}
+
+function lireFormCible() {
+  const c = cibleBrouillon;
+  const v = $('cibleArmeChoix').value;
+  const a = v && v !== 'autre' ? armes.find((x) => String(x.id) === v) : null;
+  c.date = $('cibleDate').value || aujourdhui();
+  c.nom = $('cibleNom').value.trim();
+  c.armeId = a ? a.id : null;
+  c.arme = a ? nomArme(a) : (v === 'autre' ? $('cibleArmeAutre').value.trim() : '');
+  c.arc = a ? estArc(a) : modeArc();
+  c.calibre = c.arc ? '' : lireSelectAutre('cibleCalibre', 'cibleCalibreAutre');
+  c.touches = $('cibleTouches').value;
+  c.tirees = $('cibleTirees').value;
+  c.points = $('ciblePoints').value;
+  c.pointsMax = $('ciblePointsMax').value;
+  c.annotation = $('cibleAnnot').value.trim();
+  return c;
+}
+
+function afficherPhotoCible() {
+  const zone = $('zonePhotoCible');
+  zone.innerHTML = '';
+  const nom = cibleBrouillon.photo;
+  if (!nom) { zone.innerHTML = '<div class="vide">Pas encore de photo</div>'; return; }
+  const img = document.createElement('img');
+  img.alt = '';
+  img.onclick = () => voirPhoto(nom);
+  zone.appendChild(img);
+  zone.insertAdjacentHTML('beforeend', '<p class="info">Appuie sur la photo pour zoomer</p>');
+  afficherImage(img, nom);
+}
+
+async function photoCible(source) {
+  if (sansNatif()) return;
+  const c = lireFormCible();
+  try {
+    const base = `Cibles/${c.date}_${nettoyer(c.arme) || (c.arc ? 'Arc' : 'Cible')}_`;
+    const pris = cibles.map((x) => x.photo).concat(cibleBrouillon.photo ? [cibleBrouillon.photo] : []);
+    let n = 1;
+    while (pris.includes(base + String(n).padStart(2, '0') + '.jpg')) n++;
+    const nom = base + String(n).padStart(2, '0') + '.jpg';
+    if (!(await obtenirImage(source, nom))) return;
+    c.photo = nom;
+    afficherPhotoCible();
+    message('Photo enregistrée : ' + nom.split('/').pop());
+  } catch (e) { erreurPhoto(e); }
+}
+
+function nombreOk(v) { return v === '' || (!isNaN(parseFloat(v)) && parseFloat(v) >= 0); }
+
+async function enregistrerCible() {
+  const c = lireFormCible();
+  if (!c.photo && !c.nom) { message('Ajoute une photo ou un nom.'); return; }
+  if (![c.touches, c.tirees, c.points, c.pointsMax].every(nombreOk)) { message('Les nombres ne peuvent pas être négatifs.'); return; }
+  if (c.touches !== '' && c.tirees !== '' && parseFloat(c.touches) > parseFloat(c.tirees)) { message(`Plus de ${c.arc ? 'flèches' : 'balles'} en cible que tirées ?`); return; }
+  if (c.points !== '' && c.pointsMax !== '' && parseFloat(c.points) > parseFloat(c.pointsMax)) { message('Les points dépassent le maximum.'); return; }
+  if (cibleActive) Object.assign(cibleActive, c);
+  else { c.id = Date.now(); cibles.push(c); cibleActive = c; }
+  await sauver();
+  message('Cible enregistrée');
+  retourCible();
+}
+
+async function supprimerCible() {
+  if (!cibleActive) return;
+  if (!confirm("Supprimer cette cible de l'appli ?\nLa photo reste dans Documents/TirCoach/Cibles.")) return;
+  cibles = cibles.filter((c) => c !== cibleActive);
+  cibleActive = null;
+  await sauver();
+  retourCible();
+}
+
+function retourCible() {
+  if (cibleRetour === 'seance' && seanceActive) ouvrirSeance(seanceActive.id);
+  else afficherCibles();
+}
+
+// =====================================================================
+// Zoom de la visionneuse (pincer, glisser, double appui)
+// =====================================================================
+
+const zoom = { s: 1, x: 0, y: 0 };
+function appliquerZoom() {
+  const rot = $('visionneuse').classList.contains('tourne') ? ' rotate(90deg)' : '';
+  $('imageGrande').style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})${rot}`;
+}
+function remettreZoom() { zoom.s = 1; zoom.x = 0; zoom.y = 0; appliquerZoom(); }
+
+(function () {
+  const img = $('imageGrande');
+  img.addEventListener('dragstart', (e) => e.preventDefault());
+  const pts = new Map();
+  let depart = null;
+  let bouge = false;
+  let dernierAppui = 0;
+  const centre = () => { const l = [...pts.values()]; return { x: (l[0].x + l[1].x) / 2, y: (l[0].y + l[1].y) / 2 }; };
+  const ecart = () => { const l = [...pts.values()]; return Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) || 1; };
+  const origine = () => { const r = img.getBoundingClientRect(); return { x: r.left + r.width / 2 - zoom.x, y: r.top + r.height / 2 - zoom.y }; };
+  function noter() {
+    depart = { s: zoom.s, x: zoom.x, y: zoom.y, o: origine() };
+    if (pts.size >= 2) { depart.c = centre(); depart.d = ecart(); } else if (pts.size === 1) { depart.p = [...pts.values()][0]; }
+  }
+  // Zoom autour d'un point de l'écran
+  function zoomer(s, point, base) {
+    const k = s / base.s;
+    zoom.x = point.x - base.o.x - k * (base.c.x - base.o.x - base.x);
+    zoom.y = point.y - base.o.y - k * (base.c.y - base.o.y - base.y);
+    zoom.s = s;
+  }
+  img.addEventListener('pointerdown', (e) => {
+    try { img.setPointerCapture(e.pointerId); } catch (er) {}
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    bouge = false;
+    noter();
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId) || !depart) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size >= 2 && depart.c) {
+      const s = Math.min(8, Math.max(1, depart.s * ecart() / depart.d));
+      zoomer(s, centre(), depart);
+      bouge = true;
+    } else if (pts.size === 1 && depart.p && zoom.s > 1) {
+      const p = [...pts.values()][0];
+      zoom.x = depart.x + (p.x - depart.p.x);
+      zoom.y = depart.y + (p.y - depart.p.y);
+      if (Math.abs(p.x - depart.p.x) + Math.abs(p.y - depart.p.y) > 6) bouge = true;
+    } else return;
+    appliquerZoom();
+  });
+  function fin(e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (zoom.s <= 1.02) { zoom.s = 1; zoom.x = 0; zoom.y = 0; appliquerZoom(); }
+    if (pts.size) { noter(); return; }
+    if (!bouge && e.type === 'pointerup') {
+      const t = Date.now();
+      if (t - dernierAppui < 300) {
+        dernierAppui = 0;
+        if (zoom.s > 1) remettreZoom();
+        else { noter(); depart.c = { x: e.clientX, y: e.clientY }; zoomer(2.5, depart.c, depart); appliquerZoom(); }
+      } else dernierAppui = t;
+    }
+    depart = null;
+  }
+  img.addEventListener('pointerup', fin);
+  img.addEventListener('pointercancel', fin);
+})();
+
+// =====================================================================
 // Démarrage
 // =====================================================================
 
@@ -2204,6 +2473,7 @@ document.querySelectorAll('.tuile').forEach((t) => {
   t.onclick = () => {
     switch (t.dataset.va) {
       case 'carnet': afficherCarnet(); break;
+      case 'cibles': afficherCibles(); break;
       case 'ratelier': afficherRatelier(); break;
       case 'munitions': afficherMunitions(); break;
       case 'stands': afficherStands(); break;
@@ -2264,8 +2534,15 @@ $('btnChoisirLicenceFfta').onclick = () => choisirImageDocument('imageFfta', 'Pa
 $('btnFichierLicenceFfta').onclick = () => choisirImageDocument('imageFfta', 'Papiers/licence-ffta.jpg', 'fichier');
 $('grandNumero').onclick = () => $('grandNumero').classList.add('cache');
 
-$('visionneuse').onclick = () => $('visionneuse').classList.add('cache');
-$('btnTourner').onclick = (e) => { e.stopPropagation(); $('visionneuse').classList.toggle('tourne'); };
+$('visionneuse').onclick = (e) => { if (e.target === $('visionneuse') || e.target === $('nomGrand')) $('visionneuse').classList.add('cache'); };
+$('btnFermerVue').onclick = (e) => { e.stopPropagation(); $('visionneuse').classList.add('cache'); };
+$('btnTourner').onclick = (e) => { e.stopPropagation(); $('visionneuse').classList.toggle('tourne'); remettreZoom(); };
+
+$('btnNouvelleCible').onclick = () => ouvrirCible(null, 'cibles');
+$('btnPhotoCible').onclick = () => photoCible('photo');
+$('btnGalerieCible').onclick = () => photoCible('galerie');
+$('btnEnregistrerCible').onclick = enregistrerCible;
+$('btnSupprimerCible').onclick = supprimerCible;
 
 if (natif && P.App) {
   P.App.addListener('backButton', () => { if (!retour()) P.App.exitApp(); });

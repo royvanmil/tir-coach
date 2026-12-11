@@ -453,3 +453,19 @@ body.mode-feu .seulDeux, body.mode-arc .seulDeux { display: none !important; }
 .ajoutVolee { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .ajoutVolee input { flex: 1; }
 #ecranLicence > .seulFeu, #ecranLicence > .seulArc { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---------- V20 : Mes cibles et zoom ---------- */
+.photoCible img { width: 100%; max-height: 60vh; object-fit: contain; background: #000; border-radius: 12px; display: block; }
+.photoCible .info { margin-top: 6px; }
+.ligneSur { display: flex; align-items: center; gap: 10px; }
+.ligneSur input { flex: 1; min-width: 0; }
+.ligneSur b { color: var(--or); font-size: 22px; }
+.annotCourte { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+.titreBloc { color: var(--or); font-size: 18px; margin: 8px 0 0; }
+#visionneuse { overflow: hidden; }
+#imageGrande { touch-action: none; -webkit-user-drag: none; user-select: none; transform-origin: center center; will-change: transform; }
+.fermerVue {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  width: 48px; height: 48px; border-radius: 50%; border: 1px solid #555;
+  background: rgba(0,0,0,.6); color: #fff; font-size: 22px;
+}

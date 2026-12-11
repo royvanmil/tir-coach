@@ -61,6 +61,7 @@
     <div id="alertes"></div>
     <div class="tuiles">
       <button class="tuile" data-va="carnet"><span>&#128214;</span>Carnet de tir</button>
+      <button class="tuile" data-va="cibles"><span>&#128248;</span>Mes cibles</button>
       <button class="tuile" data-va="ratelier"><span>&#128452;&#65039;</span><b id="tuileRatelier">Mon râtelier</b></button>
       <button class="tuile" data-va="munitions"><span>&#128230;</span><b id="tuileMunitions">Munitions</b></button>
       <button class="tuile" data-va="stands"><span>&#128197;</span>Stands &amp; ouvertures</button>
@@ -121,6 +122,7 @@
     <div id="resumeSeance" class="carte"></div>
     <button id="btnModifier" class="discret">Modifier la séance</button>
     <div id="listeTirs" class="liste"></div>
+    <div id="ciblesSeance" class="liste cache"></div>
     <button id="btnAjoutTir" class="gros">+ Ajouter une arme tirée</button>
     <button id="btnSupprimer" class="discret">Supprimer la séance du carnet</button>
     <div class="blocConfid piedConfid">
@@ -210,6 +212,10 @@
     <label class="champFeu">Calibre
       <select id="armeCalibre"></select>
       <input type="text" id="armeCalibreAutre" class="cache champAutre" placeholder="Écris le calibre">
+    </label>
+    <label class="champFeu">2e calibre <small class="aide">(facultatif — ex. .38 Special dans un .357 Magnum)</small>
+      <select id="armeCalibre2"></select>
+      <input type="text" id="armeCalibre2Autre" class="cache champAutre" placeholder="Écris le calibre">
     </label>
     <label id="zoneRire" class="cache">Armes de catégorie A
       <select id="armeRire"></select>
@@ -455,6 +461,55 @@
   </main>
 
   <!-- ===== BLOC-NOTES ===== -->
+  <main id="ecranCibles" class="cache">
+    <p class="aide">Tes photos de cibles : date, nom, arme, balles en cible, points et annotations.</p>
+    <button id="btnNouvelleCible" class="gros">+ Nouvelle cible</button>
+    <div id="listeCibles" class="liste"></div>
+    <div class="blocConfid piedConfid">
+    <a class="lienConfid" href="https://royvanmil.fr/tir-coach/donnees.html" target="_blank" rel="noopener">Info &#128274; Confidentialité</a>
+    <p class="localRouge">100 % LOCAL.<br>AUCUNE donnée n'est collectée.</p>
+    <p class="rgpdJaune">&#9989; RGPD &nbsp;&nbsp; &#9989; CNIL</p>
+    </div>
+  </main>
+
+  <main id="ecranCibleForm" class="cache">
+    <div id="zonePhotoCible" class="photoCible"></div>
+    <div class="ligne2">
+      <button id="btnPhotoCible" class="petit">&#128247; Photo</button>
+      <button id="btnGalerieCible" class="petit">&#128444;&#65039; Galerie</button>
+    </div>
+    <label>Date
+      <input type="date" id="cibleDate">
+    </label>
+    <label>Nom
+      <input type="text" id="cibleNom" placeholder="ex. Réglage point rouge">
+    </label>
+    <label><span id="lblCibleArme">Arme</span>
+      <select id="cibleArmeChoix"></select>
+      <input type="text" id="cibleArmeAutre" class="cache champAutre" placeholder="Écris le nom">
+    </label>
+    <label id="zoneCibleCalibre">Calibre
+      <select id="cibleCalibre"></select>
+      <input type="text" id="cibleCalibreAutre" class="cache champAutre" placeholder="Écris le calibre">
+    </label>
+    <label><span id="lblCibleBalles">Balles en cible</span>
+      <span class="ligneSur"><input type="number" id="cibleTouches" inputmode="numeric" min="0" placeholder="5"><b>/</b><input type="number" id="cibleTirees" inputmode="numeric" min="0" placeholder="5"></span>
+    </label>
+    <label>Points
+      <span class="ligneSur"><input type="number" id="ciblePoints" inputmode="decimal" min="0" placeholder="47"><b>/</b><input type="number" id="ciblePointsMax" inputmode="decimal" min="0" placeholder="50"></span>
+    </label>
+    <label>Annotations
+      <textarea id="cibleAnnot" rows="4" placeholder="ex. Tiré bas à gauche, respiration"></textarea>
+    </label>
+    <button id="btnEnregistrerCible" class="gros">Enregistrer</button>
+    <button id="btnSupprimerCible" class="discret">Supprimer cette cible</button>
+    <div class="blocConfid piedConfid">
+    <a class="lienConfid" href="https://royvanmil.fr/tir-coach/donnees.html" target="_blank" rel="noopener">Info &#128274; Confidentialité</a>
+    <p class="localRouge">100 % LOCAL.<br>AUCUNE donnée n'est collectée.</p>
+    <p class="rgpdJaune">&#9989; RGPD &nbsp;&nbsp; &#9989; CNIL</p>
+    </div>
+  </main>
+
   <main id="ecranNotes" class="cache">
     <p class="aide">Tes notes : codes de porte ou d'accès des stands, infos utiles… Les notes masquées s'affichent quand tu appuies dessus.</p>
     <div id="listeNotes" class="liste"></div>
@@ -671,7 +726,8 @@
   <!-- Photo en grand -->
   <div id="visionneuse" class="cache">
     <button id="btnTourner" class="tourner" aria-label="Tourner">&#10227;</button>
-    <img id="imageGrande" alt="">
+    <button id="btnFermerVue" class="fermerVue" aria-label="Fermer">&#10005;</button>
+    <img id="imageGrande" alt="" draggable="false">
     <div id="pagesPdf" class="cache"></div>
     <p id="nomGrand"></p>
   </div>
